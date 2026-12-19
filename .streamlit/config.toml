@@ -1,0 +1,23 @@
+[server]
+address = "127.0.0.1"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#00766c"
+backgroundColor = "#e1f2fb"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#17324d"
+borderColor = "#b5d3e4"
+showWidgetBorder = true
+baseRadius = "large"
+headingFont = "'Trebuchet MS', sans-serif"
+headingFontWeights = 700
+
+[theme.sidebar]
+backgroundColor = "#00766c"
+secondaryBackgroundColor = "#005f57"
+textColor = "#ffffff"
+borderColor = "#4da39c"
