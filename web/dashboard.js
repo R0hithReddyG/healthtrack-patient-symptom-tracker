@@ -54,7 +54,7 @@ async function showPatient(patientId, dates) {
         metric("Entries", `${inRange.length}`),
         metric("Average severity", `${average(inRange).toFixed(1)} / 10`),
         metric("Worst severity", `${Math.max(...inRange.map((log) => log.severity))} / 10`),
-        metric("Last 7 days average", week.avg === null ? "No entries" : `${week.avg.toFixed(1)} / 10`, changeNote(week.change))));
+        metric(`Average, 7 days to ${longDay(to)}`, week.avg === null ? "No entries" : `${week.avg.toFixed(1)} / 10`, changeNote(week.change))));
 
     const symptom = choice === ALL || choice === AVERAGE ? null : choice;
     const chosen = symptom ? inRange.filter((log) => symptomName(log.description) === symptom) : inRange;

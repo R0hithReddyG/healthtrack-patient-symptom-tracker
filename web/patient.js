@@ -134,7 +134,7 @@ function buildCheckIn() {
     if (!error) happenedAt.value = "";
     update();
     const done = saved.length ? `Saved: ${saved.join(", ")}.` : "";
-    status.replaceChildren(message(error ? "error" : "success", error ? `${done && `${done} The rest wasn't saved. `}${error}` : done));
+    status.replaceChildren(message(error ? "error" : "success", error ? `${done && `${done} The rest may not be saved. `}${error}` : done));
   }
 
   async function markHealthy() {
@@ -245,5 +245,8 @@ function render() {
   PAGES[name][1](main);
 }
 
-addEventListener("hashchange", render);
+addEventListener("hashchange", () => {
+  render();
+  document.querySelector("aside a[aria-current]")?.focus(); // the pressed link was rebuilt, so keep the keyboard's place
+});
 render();

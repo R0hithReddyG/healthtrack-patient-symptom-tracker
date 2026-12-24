@@ -111,6 +111,7 @@ export function trendSection(logs, loadTrend, onChoice) {
 
   async function choose() {
     const mine = choice = select.value;
+    trend = error = undefined; // never draw the last symptom's numbers under the new name
     onChoice?.(choice);
     const query = choice === ALL ? "?by_symptom=true" : choice === AVERAGE ? "" : `?symptom=${encodeURIComponent(choice)}`;
     const answer = await loadTrend(query);
@@ -124,7 +125,10 @@ export function trendSection(logs, loadTrend, onChoice) {
     if (error) return chart.replaceChildren(message("error", error));
     if (!trend) return;
     const [from, to] = range === "Custom" ? [start.value, end.value] : [addDays(today, -RANGES[range]), today];
-    if (!from || !to || from > to) return chart.replaceChildren(message("error", "Pick a start date that isn't after the end date."));
+    if (range === "Custom" && !(start.validity.valid && end.validity.valid)) {
+      return chart.replaceChildren(message("error", `Pick dates within the past ${DAYS} days.`));
+    }
+    if (from > to) return chart.replaceChildren(message("error", "Pick a start date that isn't after the end date."));
     const rows = trend.filter((row) => row.day >= from && row.day <= to);
     const period = `${shortDay(dayStart(from))} to ${shortDay(dayStart(to))}`;
     if (!rows.length) {

@@ -50,6 +50,10 @@ test("the CSV can't run formulas and keeps commas, quotes and new lines", () => 
     `when,description,severity\n2026-12-19 12:00:00,'=1+1,4\n2026-12-19 12:00:00,"Sharp, ""hot""\npain",5\n`);
 });
 
+test("the CSV guards every character that can start a formula", () => {
+  for (const start of ["=", "+", "-", "@", "\t", "\r"]) assert.ok(toCsv([log(`${start}1`, 4)]).includes(`'${start}1`), JSON.stringify(start));
+});
+
 test("every kind of failure becomes a plain message", async () => {
   const errorFor = async (token) => (await request("GET", "/api/me", undefined, token)).error;
   failWith("TypeError");

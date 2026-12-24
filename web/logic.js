@@ -1,4 +1,4 @@
-// Rules and calculations with no page or database code, so the server, both pages and the tests share them.
+// Dates, colours and calculations with no page code, so both pages and the tests share them.
 
 export const DAYS = 30;
 export const ALL = "All symptoms";
