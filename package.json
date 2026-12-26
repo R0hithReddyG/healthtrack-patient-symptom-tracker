@@ -1,14 +1,8 @@
 {
-  "name": "healthtrack",
-  "version": "2.0.0",
+  "name": "healthtrack-web",
   "private": true,
-  "description": "Patient symptom tracker: API, patient app and clinician dashboard",
+  "description": "Tests for the pages in web/. The server is Python: see README.md",
   "type": "module",
-  "engines": { "node": ">=22.13" },
-  "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning server.js",
-    "dashboard": "node --disable-warning=ExperimentalWarning dashboard_server.js",
-    "sample": "node --disable-warning=ExperimentalWarning sample_data.js",
-    "test": "node --disable-warning=ExperimentalWarning --test"
-  }
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test" }
 }
