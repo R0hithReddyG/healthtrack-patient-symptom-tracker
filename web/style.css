@@ -78,6 +78,9 @@ th { position: sticky; top: 0; background: #fff; color: var(--muted); }
 .legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .5rem 0 0; padding: 0; list-style: none; font-size: .9rem; }
 .legend li { display: flex; align-items: center; gap: .35rem; }
 
+details { margin-top: .75rem; }
+summary { cursor: pointer; font-weight: 600; margin-bottom: .5rem; }
+
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
 .metric { display: grid; align-content: start; }
 .metric strong { font-size: 1.8rem; }

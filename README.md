@@ -2,7 +2,7 @@
 
 **A gentle, colorful symptom tracker built to make rough days a little easier to log—and good days worth celebrating.**
 
-> **TL;DR:** Patients tap how they feel (`1–10`) or celebrate a healthy day with a smiling heart, explore 30-day trends, and share a private read-only link with their doctor. Clinicians get a local analytics dashboard with CSV export. The server is Python (**FastAPI + SQLite**), the pages are plain **JavaScript**, and there are **37 tests**.
+> **TL;DR:** Patients tap how they feel (`1–10`) or celebrate a healthy day with a smiling heart, explore 30-day trends, and share a private read-only link with their doctor. Clinicians get a local analytics dashboard with CSV export. The server is Python (**FastAPI + SQLite**), the pages are plain **JavaScript**, and there are **39 tests**.
 
 **New here? Read [HOW_IT_WORKS.md](HOW_IT_WORKS.md)** for a plain-language tour of every file, the login, sharing, the database and the API.
 
@@ -46,7 +46,7 @@ python dashboard.py         # in a second terminal, after activating again: clin
 ```
 
 ```powershell
-python -m unittest          # 29 server and database tests
+python -m unittest          # 31 server and database tests
 npm test                    # 8 page tests
 ```
 

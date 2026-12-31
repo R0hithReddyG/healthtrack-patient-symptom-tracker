@@ -91,6 +91,7 @@ Several symptoms are saved one at a time. If the connection drops halfway, the p
 - **Passwords are never stored.** The database keeps a slow one-way hash (`scrypt`), which can check a password but can't be turned back into one.
 - **Logging in gives the browser a random token** that it sends with every request. The database stores only a hash of the token.
 - **The token lasts 7 days.** The browser forgets it when the tab closes, and refreshing the page keeps you logged in. Logging out ends it straight away.
+- **Password guessing is limited.** After 10 failed tries for one patient ID, login for that ID is blocked until 15 minutes have passed since the earlier tries. Restarting the server clears the count. Someone could use this to lock a patient out for a while, but anyone already logged in stays logged in.
 - **Patients can only see their own data.** Asking for someone else's ID and asking for one that doesn't exist give the same answer. Signing up does reveal whether an ID is already taken.
 
 ## How sharing with a doctor works
@@ -102,7 +103,7 @@ While the app runs on `127.0.0.1`, the link only opens on this computer. A docto
 ## How the charts work
 
 - **Calendar:** each day shows its worst severity. A heart is a healthy day, and a pale day has nothing logged. If a day has both a healthy mark and a symptom, the symptom wins.
-- **Line chart:** the server works out the average severity per day. You choose the symptom and the time range, and `charts.js` draws it. Point at the chart to see the numbers.
+- **Line chart:** the server works out the average severity per day. You choose the symptom and the time range, and `charts.js` draws it. Point at the chart to see the numbers, or open **Show as a table**.
 
 ## The database
 
@@ -156,11 +157,11 @@ python -m unittest
 npm test
 ```
 
-The first runs 29 tests of the server and database. The second runs 8 tests of the page code and needs [Node.js](https://nodejs.org) 22 or newer; the app itself doesn't. They use temporary databases, so your real data is never touched. They don't click through the pages, so check those in a browser after changing them.
+The first runs 31 tests of the server and database. The second runs 8 tests of the page code and needs [Node.js](https://nodejs.org) 22 or newer; the app itself doesn't. They use temporary databases, so your real data is never touched. They don't click through the pages, so check those in a browser after changing them.
 
 ## Limits to know about
 
 - **Plain HTTP.** Put HTTPS in front before anyone uses it over the internet.
 - **The dashboard has no login** and shows every patient, so keep it on the clinician's own computer.
-- **Nothing limits password guessing**, and the database file isn't encrypted.
+- **The database file isn't encrypted**, so protect the computer or server it's on.
 - **SQLite saves one thing at a time.** That's fine for one server and a small number of users. PostgreSQL would suit a busy public site better.

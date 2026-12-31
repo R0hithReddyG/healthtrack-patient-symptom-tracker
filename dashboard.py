@@ -12,16 +12,19 @@ app = FastAPI(title="HealthTrack dashboard", docs_url=None, redoc_url=None)
 
 
 @app.get("/api/patients")
+@app.head("/api/patients", include_in_schema=False)
 def patients(conn: sqlite3.Connection = Depends(get_db)):
     return {"patients": healthtrack.list_patients(conn)}
 
 
 @app.get("/api/patients/{patient_id:path}/symptoms")
+@app.head("/api/patients/{patient_id:path}/symptoms", include_in_schema=False)
 def symptoms(patient_id: str, conn: sqlite3.Connection = Depends(get_db)):
     return list_symptoms(patient_id, conn)
 
 
 @app.get("/api/patients/{patient_id:path}/severity-trend")
+@app.head("/api/patients/{patient_id:path}/severity-trend", include_in_schema=False)
 def trend(patient_id: str, symptom: str | None = None, by_symptom: bool = False,
           conn: sqlite3.Connection = Depends(get_db)):
     return {"trend": healthtrack.severity_trend(conn, patient_id, symptom=symptom, by_symptom=by_symptom)}

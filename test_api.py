@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 import api
 import dashboard
 import healthtrack
+from test_healthtrack import setUpModule  # noqa: F401 (unittest runs it)
 
 PASSWORD = "secret-pass"
 
@@ -24,6 +25,7 @@ class ApiTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.real_db_path = api.DB_PATH
         api.DB_PATH = os.path.join(self.tmp.name, "test.db")
+        api.login_attempts.clear()
         self.client = TestClient(api.app)
 
     def tearDown(self):
@@ -67,6 +69,7 @@ class ApiTest(unittest.TestCase):
         auth = self.register("P-1001")
         self.assertEqual(self.client.get("/api/me", headers=auth).json(), {"patient_id": "P-1001", "share_token": None})
         self.assertError(self.client.get("/api/me"), 401, "Not logged in")
+        self.assertEqual(self.client.head("/api/me", headers=auth).status_code, 200)
 
     def test_5_add_symptom_validates_input(self):
         auth = self.register()
@@ -117,6 +120,12 @@ class ApiTest(unittest.TestCase):
             {"day": local_noon(2).date().isoformat(), "avg_severity": 5.5, "entries": 2},
             {"day": local_noon(0).date().isoformat(), "avg_severity": 3.0, "entries": 1},
         ])
+
+        for days, entries in [(1, 1), (31, 5), (365, 6)]:
+            body = self.client.get(f"/api/patients/P-1001/severity-trend?days={days}", headers=auth).json()
+            self.assertEqual(sum(row["entries"] for row in body["trend"]), entries)
+        for days in (0, 366):
+            self.assertError(self.client.get(f"/api/patients/P-1001/severity-trend?days={days}", headers=auth), 400, "days")
 
         self.add_log("P-1001", "Cough", 10, local_noon(2))
         one = self.client.get("/api/patients/P-1001/severity-trend?symptom=cough", headers=auth).json()["trend"]
@@ -177,7 +186,8 @@ class ApiTest(unittest.TestCase):
     def test_12_bad_requests_get_a_clear_error(self):
         as_json = {"Content-Type": "application/json"}
         self.assertError(self.client.post("/api/login", content="{oops", headers=as_json), 400, "Invalid request")
-        self.assertError(self.client.post("/api/login", content="x" * 200_000), 413, "too large")
+        self.assertError(self.client.post("/api/login", content="x" * 100_001), 413, "too large")
+        self.assertEqual(self.client.post("/api/login", content="x" * 100_000, headers=as_json).status_code, 400)
         self.assertError(self.client.post("/api/login", json={"patient_id": 5, "password": PASSWORD}), 400, "patient_id")
         self.assertError(self.client.post("/api/login", content=iter([b"{}"])), 411, "Content-Length")
         for text in ["\\ud800", "\\u0000a"]:
@@ -199,6 +209,8 @@ class ApiTest(unittest.TestCase):
         self.assertIn("/dashboard.js", client.get("/").text)
         self.assertEqual(client.get("/dashboard.js").status_code, 200)
         self.assertEqual(client.get("/api/patients", headers={"Host": "evil.example"}).status_code, 400)
+        self.assertEqual(client.get("/api/patients", headers={"Host": "localhost:8502"}).status_code, 200)
+        self.assertEqual(client.head("/api/patients").status_code, 200)
         self.assertError(client.get("/nothing"), 404, "Not found")
         self.assertError(client.get("/api/patients/P-1001/severity-trend?by_symptom=abc"), 400, "by_symptom")
 
@@ -211,7 +223,33 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(dash.get(path).status_code, 200)
         self.assertError(self.client.post("/api/register", json={"patient_id": "..", "password": PASSWORD}), 400, "dots")
 
-    def test_15_blank_settings_mean_the_safe_defaults(self):
+    def test_15_repeated_login_attempts_are_blocked_for_a_while(self):
+        self.register("P-1001")
+        self.register("P-2002")
+        def login(password, patient_id="P-1001"):
+            return self.client.post("/api/login", json={"patient_id": patient_id, "password": password})
+        with patch.object(api, "check_password", side_effect=lambda stored, password: password == PASSWORD):
+            for _ in range(api.MAX_ATTEMPTS - 1):
+                self.assertEqual(login("wrong-pass").status_code, 401)
+            self.assertEqual(login(PASSWORD).status_code, 200)  # a correct password starts the count again
+            for _ in range(api.MAX_ATTEMPTS):
+                self.assertEqual(login("wrong-pass", " p-1001 ").status_code, 401)
+            blocked = login(PASSWORD)
+            self.assertError(blocked, 429, "wait 15 minutes")
+            self.assertEqual(blocked.headers["retry-after"], "900")
+            self.assertEqual(login(PASSWORD, "P-2002").status_code, 200)
+            later = api.time.monotonic() + api.ATTEMPT_MINUTES * 60 + 1
+            with patch.object(api.time, "monotonic", return_value=later):
+                self.assertEqual(login(PASSWORD).status_code, 200)
+            self.assertEqual(login("wrong-pass", "x" * 201).status_code, 401)
+        self.assertEqual(api.login_attempts, {})
+
+    def test_16_unknown_patients_get_a_real_password_check(self):
+        with patch.object(api, "check_password", return_value=True) as check:
+            self.assertError(self.client.post("/api/login", json={"patient_id": "nobody", "password": PASSWORD}), 401, "Wrong patient ID")
+        check.assert_called_once()
+
+    def test_17_blank_settings_mean_the_safe_defaults(self):
         blank = dict.fromkeys(["HOST", "PORT", "DASHBOARD_PORT", "HEALTHTRACK_DB"], "")
         for module, port in [("api", 8000), ("dashboard", 8502)]:
             with self.subTest(module=module), patch.dict(os.environ, blank), patch("uvicorn.run") as run:

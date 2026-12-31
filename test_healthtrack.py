@@ -1,12 +1,21 @@
 import os
 import sqlite3
 import tempfile
+import time
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
 import healthtrack
 import sample_data
+
+
+def setUpModule():
+    # Tests that read "today" twice would fail if midnight fell in between, so wait it out.
+    now = datetime.now()
+    left = (datetime.combine(now.date() + timedelta(days=1), datetime.min.time()) - now).total_seconds()
+    if left < 20:
+        time.sleep(left + 1)
 
 
 class DataLayerTest(unittest.TestCase):
@@ -86,6 +95,8 @@ class DataLayerTest(unittest.TestCase):
                 self.conn.execute("UPDATE sessions SET created_at = ?",
                                   (healthtrack.utc_text(datetime.now(timezone.utc) - timedelta(days=days)),))
             self.assertEqual(healthtrack.session_patient(self.conn, token), patient)
+        healthtrack.create_session(self.conn, "P-2002")
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 1)  # the expired one is deleted
 
     def test_symptom_names_match_the_pages(self):
         for text, name in [(" sore THROAT ", "Sore throat"), ("\ufb02u", "FLu"), ("", "")]:

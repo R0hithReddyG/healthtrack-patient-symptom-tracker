@@ -1,4 +1,4 @@
-import { h, message, radioPills, svg } from "./dom.js";
+import { h, message, radioPills, svg, table } from "./dom.js";
 import { ALL, AVERAGE, DAYS, addDays, calendarDays, dayStart, formatWhen, isoDay, shortDay, symptomFrequency, symptomStyles } from "./logic.js";
 
 const RANGES = { "Past 7 days": 7, "Past 15 days": 15, "Past 30 days": DAYS, Custom: null };
@@ -135,13 +135,14 @@ export function trendSection(logs, loadTrend, onChoice) {
       return chart.replaceChildren(message("info", `No entries for ${[ALL, AVERAGE].includes(choice) ? "any symptom" : choice} from ${period}.`));
     }
     const points = rows.map((row) => ({
-      time: dayStart(row.day).getTime(), value: row.avg_severity, symptom: row.symptom ?? choice,
+      time: dayStart(row.day).getTime(), value: row.avg_severity, symptom: row.symptom ?? choice, entries: row.entries,
       lines: [shortDay(dayStart(row.day)), `Average severity ${row.avg_severity.toFixed(1)}`, `Entries that day: ${row.entries}`],
     })).sort((a, b) => a.time - b.time);
     chart.replaceChildren(lineChart(points, styles, {
       from: dayStart(from).getTime() - DAY_MS / 2, to: dayStart(to).getTime() + DAY_MS / 2,
       yTitle: "Average severity", description: `Line chart of average severity per day from ${period}: ${choice}`,
-    }));
+    }), h("details", {}, h("summary", {}, "Show as a table"),
+      table(["Day", "Symptom", "Average severity", "Entries"], points.map((point) => [shortDay(new Date(point.time)), point.symptom, point.value.toFixed(1), `${point.entries}`]))));
   }
 
   const ranges = radioPills("Time range", Object.keys(RANGES), { selected: range, onchange: (picked) => {

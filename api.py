@@ -3,6 +3,8 @@ import hmac
 import os
 import secrets
 import sqlite3
+import threading
+import time
 from datetime import date
 from typing import Any, Literal
 
@@ -14,6 +16,8 @@ import healthtrack
 from pages import add_pages
 
 DB_PATH = os.environ.get("HEALTHTRACK_DB") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "healthtrack.db")
+
+MAX_ATTEMPTS, ATTEMPT_MINUTES = 10, 15
 
 app = FastAPI(title="HealthTrack API")
 bearer = HTTPBearer(auto_error=False)
@@ -58,6 +62,25 @@ def check_password(stored: str, password: str) -> bool:
     return hmac.compare_digest(_scrypt(password, bytes.fromhex(salt)).hex(), digest)
 
 
+UNKNOWN_PATIENT = hash_password(secrets.token_hex())  # checked for unknown IDs, so they take as long to refuse as real ones
+# shortcut: kept in memory, so a restart clears it. Move it to the database if the API ever runs as several processes.
+login_attempts: dict[str, list[float]] = {}
+attempts_lock = threading.Lock()
+
+
+def count_attempt(key: str):
+    """Counted before the password is checked, so many guesses sent at once can't slip through."""
+    with attempts_lock:
+        cutoff = time.monotonic() - ATTEMPT_MINUTES * 60
+        for old in [k for k, times in login_attempts.items() if times[-1] <= cutoff]:
+            del login_attempts[old]
+        recent = [t for t in login_attempts.get(key, []) if t > cutoff]
+        if len(recent) >= MAX_ATTEMPTS:
+            raise HTTPException(429, f"Too many login attempts. Please wait {ATTEMPT_MINUTES} minutes and try again.",
+                                headers={"Retry-After": str(ATTEMPT_MINUTES * 60)})
+        login_attempts[key] = [*recent, time.monotonic()]
+
+
 class Credentials(BaseModel):
     patient_id: str
     password: str
@@ -98,9 +121,15 @@ def register(body: Credentials, conn: sqlite3.Connection = Depends(get_db)):
 
 @app.post("/api/login", tags=["auth"])
 def login(body: Credentials, conn: sqlite3.Connection = Depends(get_db)):
-    patient = healthtrack.get_patient(conn, body.patient_id.strip())
-    if not patient or not check_password(patient["password_hash"], body.password):
+    key = body.patient_id.strip().lower()
+    if len(key) > 200:  # far longer than any real ID, so don't remember it
         raise HTTPException(401, "Wrong patient ID or password.")
+    count_attempt(key)
+    patient = healthtrack.get_patient(conn, body.patient_id.strip())
+    if not check_password(patient["password_hash"] if patient else UNKNOWN_PATIENT, body.password) or not patient:
+        raise HTTPException(401, "Wrong patient ID or password.")
+    with attempts_lock:
+        login_attempts.pop(key, None)
     patient_id = patient["patient_id"]
     return {"message": "Logged in.", "patient_id": patient_id, "token": healthtrack.create_session(conn, patient_id)}
 
@@ -113,6 +142,7 @@ def logout(creds: HTTPAuthorizationCredentials | None = Depends(bearer), conn: s
 
 
 @app.get("/api/me", tags=["auth"])
+@app.head("/api/me", include_in_schema=False)
 def me(patient_id: str = Depends(current_patient), conn: sqlite3.Connection = Depends(get_db)):
     return {"patient_id": patient_id, "share_token": healthtrack.get_patient(conn, patient_id)["share_token"]}
 
@@ -135,6 +165,7 @@ def mark_healthy(patient_id: str = Depends(current_patient), conn: sqlite3.Conne
 
 
 @app.get("/api/patients/{patient_id:path}/symptoms", tags=["symptoms"])
+@app.head("/api/patients/{patient_id:path}/symptoms", include_in_schema=False)
 def list_symptoms(owner: str = Depends(own_patient), conn: sqlite3.Connection = Depends(get_db)):
     logs = healthtrack.get_logs(conn, owner)
     return {"patient_id": owner, "count": len(logs), "logs": logs,
@@ -142,6 +173,7 @@ def list_symptoms(owner: str = Depends(own_patient), conn: sqlite3.Connection = 
 
 
 @app.get("/api/patients/{patient_id:path}/severity-trend", tags=["symptoms"])
+@app.head("/api/patients/{patient_id:path}/severity-trend", include_in_schema=False)
 def severity_trend(owner: str = Depends(own_patient), days: int = Query(30, ge=1, le=365),
                    symptom: str | None = None, by_symptom: bool = False,
                    conn: sqlite3.Connection = Depends(get_db)):
@@ -158,6 +190,7 @@ def share(body: ShareIn, patient_id: str = Depends(current_patient), conn: sqlit
 
 
 @app.get("/api/shared/{token}", tags=["sharing"])
+@app.head("/api/shared/{token}", include_in_schema=False)
 def shared(token: str, symptom: str | None = None, by_symptom: bool = False,
            conn: sqlite3.Connection = Depends(get_db)):
     patient_id = healthtrack.patient_for_token(conn, token)
